@@ -92,7 +92,7 @@ class PredifixAppTests(unittest.TestCase):
             content_type="multipart/form-data",
         )
         self.assertEqual(response.status_code, 400)
-        self.assertIn("vibration", response.get_json()["error"])
+        self.assertIn("Invalid machine log", response.get_json()["error"])
 
     def test_telemetry_update_and_cost_configuration(self):
         response = self.client.post(

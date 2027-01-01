@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071321">
+  <title>Predifix AI — Predictive Maintenance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Predifix AI home">
+      <span class="brand-mark">P</span>
+      <span>predifix<span class="brand-ai">.ai</span><small>SMART FACTORY OPS</small></span>
+    </a>
+    <div class="workspace"><span class="workspace-dot"></span> NAVONMESH MANUFACTURING <span class="chevron">⌄</span></div>
+    <p class="nav-label">WORKSPACE</p>
+    <a class="nav-link active" href="#overview"><span>◫</span> Overview</a>
+    <a class="nav-link" href="#fleet"><span>▦</span> Machine fleet <span class="nav-count" id="nav-count">05</span></a>
+    <a class="nav-link" href="#schedule"><span>◷</span> Maintenance schedule</a>
+    <a class="nav-link" href="#reports"><span>▤</span> Reports & insights</a>
+    <p class="nav-label nav-label-bottom">SYSTEM</p>
+    <a class="nav-link" href="#settings"><span>⚙</span> Configuration</a>
+    <div class="sidebar-foot">
+      <div class="avatar">AS</div>
+      <div><strong>Alex Sharma</strong><small>Plant administrator</small></div>
+      <button class="more-button" aria-label="More account options">···</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="breadcrumb">Operations <span>/</span> <strong>Overview</strong></div>
+      <div class="top-actions">
+        <span class="live-status"><i></i> SYSTEM OPERATIONAL</span>
+        <button class="icon-button" aria-label="Notifications">♧<b></b></button>
+        <div class="avatar small-avatar">AS</div>
+      </div>
+    </header>
+
+    <section class="page-heading" id="overview">
+      <div>
+        <p class="eyebrow"><span id="current-date">PLANT OPERATIONS</span> <span>·</span> SHIFT A</p>
+        <h1>Good evening, Alex <span class="wave">✦</span></h1>
+        <p class="subheading">Here’s what’s happening across your production floor.</p>
+      </div>
+      <div class="heading-actions">
+        <label class="button button-secondary upload-button">↥ <span>Import logs</span><input id="file-input" type="file" accept=".csv,.xlsx,.xls,.pdf"></label>
+      <a class="button button-secondary" href="/reports/excel">⇩ <span>Excel</span></a>
+        <a class="button button-primary" href="/reports/pdf">⇩ <span>Export report</span></a>
+      </div>
+    </section>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+
+    <section class="metrics-grid" aria-label="Fleet summary">
+      <article class="metric-card">
+        <div class="metric-top"><span>FLEET HEALTH</span><span class="metric-icon teal">⌁</span></div>
+        <div class="metric-value" id="fleet-health">—<small>%</small></div>
+        <div class="metric-foot"><span class="status-dot teal-dot"></span><span>Fleet operating within range</span></div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>MACHINES MONITORED</span><span class="metric-icon blue">▦</span></div>
+        <div class="metric-value" id="fleet-size">—</div>
+        <div class="metric-foot"><span class="status-dot blue-dot"></span><span id="monitored-foot">Real-time telemetry active</span></div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-top"><span>AT-RISK ASSETS</span><span class="metric-icon orange">⌁</span></div>
+        <div class="metric-value" id="at-risk">—</div>
+        <div class="metric-foot"><span class="status-dot orange-dot"></span><span id="risk-foot">Require attention in 72h</span></div>
+      </article>
+      <article class="metric-card savings-card">
+        <div class="metric-top"><span>PROJECTED SAVINGS</span><span class="metric-icon green">$</span></div>
+        <div class="metric-value" id="savings">—</div>
+        <div class="metric-foot"><span class="status-dot green-dot"></span><span>Potential avoided downtime value</span></div>
+      </article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading">
+          <div><h2>Failure risk forecast</h2><p>Predicted probability by machine · next 72 hours</p></div>
+          <span class="model-tag"><i></i> RANDOM FOREST</span>
+        </div>
+        <div class="chart-legend"><span><i class="legend-high"></i> High risk</span><span><i class="legend-medium"></i> Moderate</span><span><i class="legend-low"></i> Low risk</span></div>
+        <div class="chart-wrap"><canvas id="risk-chart" aria-label="Failure risk forecast chart"></canvas></div>
+        <div class="chart-caption"><span>Forecast horizon <strong>48–72 hours</strong></span><span>Updated just now <i class="refresh-icon">↻</i></span></div>
+      </article>
+
+      <article class="panel assistant-panel">
+        <div class="assistant-head">
+          <div class="assistant-icon">✦</div>
+          <div><h2>Maintenance copilot</h2><p>Your AI operations assistant</p></div>
+          <span class="online-pill">ONLINE</span>
+        </div>
+        <div class="chat-content" id="chat-content">
+          <div class="chat-time">JUST NOW</div>
+          <div class="assistant-message"><span class="mini-spark">✦</span><p>Good evening, Alex. I’ve analyzed the latest telemetry. <strong>CNC Mill 04</strong> is showing elevated vibration and temperature. Want me to walk you through the recommended actions?</p></div>
+          <div class="suggestions">
+            <button type="button" data-question="What machine needs attention most?">What needs attention?</button>
+            <button type="button" data-question="Explain the risk for CNC-204">Explain a machine’s risk</button>
+          </div>
+        </div>
+        <form id="assistant-form" class="chat-form">
+          <input id="assistant-input" type="text" maxlength="500" placeholder="Ask about your fleet..." aria-label="Ask the maintenance copilot">
+          <button type="submit" aria-label="Send message">↑</button>
+        </form>
+        <div class="assistant-disclaimer">Copilot insights are recommendations. Verify before action.</div>
+      </article>
+    </section>
+
+    <section class="panel fleet-panel" id="fleet">
+      <div class="panel-heading fleet-heading">
+        <div><h2>Machine fleet</h2><p>Live health status and predictive insights across your assets</p></div>
+        <div class="fleet-controls">
+          <label class="search-box">⌕ <input id="fleet-search" type="search" placeholder="Search machines..." aria-label="Search machines"></label>
+          <select id="risk-filter" aria-label="Filter by risk"><option value="all">All status</option><option value="High">High risk</option><option value="Medium">Moderate</option><option value="Low">Healthy</option></select>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>MACHINE</th><th>LOCATION</th><th>TEMPERATURE</th><th>VIBRATION</th><th>PRESSURE</th><th>FAILURE RISK <span class="info-dot" title="Random Forest estimate within 72 hours">i</span></th><th>STATUS</th><th></th></tr></thead>
+          <tbody id="fleet-body"><tr><td colspan="8" class="loading-cell">Loading fleet telemetry…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="table-foot"><span id="fleet-count">Showing fleet assets</span><span>Risk scores refresh with telemetry <i class="status-dot teal-dot"></i></span></div>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel schedule-panel" id="schedule">
+        <div class="panel-heading">
+          <div><h2>Upcoming maintenance</h2><p>AI-prioritized technician schedule</p></div>
+          <a href="#schedule" class="text-link">View schedule →</a>
+        </div>
+        <div id="schedule-list" class="schedule-list"><p class="loading-cell">Generating optimized schedule…</p></div>
+      </article>
+      <article class="panel cost-panel" id="settings">
+        <div class="panel-heading">
+          <div><h2>Downtime cost model</h2><p>Configure savings estimates for your facility</p></div>
+          <span class="metric-icon green">$</span>
+        </div>
+        <form id="settings-form" class="cost-form">
+          <label for="downtime-cost">Cost per hour of unplanned downtime</label>
+          <div class="cost-input-wrap"><span>$</span><input id="downtime-cost" type="number" min="0" max="1000000" step="50" value="1500" required><span>USD / hr</span></div>
+          <p>Estimates combine predicted risk with an 8-hour avoided downtime window per asset.</p>
+          <button type="submit" class="button button-secondary">Update cost model</button>
+        </form>
+      </article>
+    </section>
+    <footer id="reports"><span>© 2027 Predifix AI · Built for smarter manufacturing</span><span>Model: Random Forest <i></i> 48–72h forecast</span></footer>
+  </main>
+</body>
+</html>

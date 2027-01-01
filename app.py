@@ -287,8 +287,8 @@ def import_logs():
                 MACHINES.append(machine)
     except (ValueError, pd.errors.ParserError, pd.errors.EmptyDataError) as error:
         return jsonify({"error": str(error)}), 400
-    except Exception as error:
-        app.logger.warning("Unable to parse uploaded maintenance log: %s", error)
+    except Exception:
+        app.logger.warning("Unable to parse uploaded maintenance log")
         return jsonify({"error": "Could not read the selected file"}), 400
     return jsonify({"message": f"Imported {len(imported)} machine record(s)", **_dashboard()})
 

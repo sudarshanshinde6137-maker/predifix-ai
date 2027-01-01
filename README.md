@@ -2,6 +2,11 @@
 
 An industrial predictive maintenance platform built for smart manufacturing (**Navonmesh'26 Hackathon · TCS Track**). It analyses machine sensor readings and maintenance records, predicts 48–72 hour failure risk using Random Forest, explains contributing risk factors, schedules preventive tasks, processes Excel/CSV/PDF uploads, models configurable cost & downtime estimates, and exports PDF and Excel reports.
 
+## Screenshots
+| Main Dashboard | AI Prediction | Machine Monitoring |
+| --- | --- | --- |
+| ![Predifix AI main dashboard](docs/screenshots/dashboard.png) | ![Predifix AI prediction and explainability page](docs/screenshots/predictions.png) | ![Predifix AI machine monitoring page](docs/screenshots/monitoring.png) |
+
 ## Features
 - **Main Dashboard (`/`)**: KPI overview (total, healthy, medium-risk, high-risk, predicted failures, upcoming tasks), Chart.js fleet sensor trend & risk distribution charts, early-warning alerts, quick assistant, and simulated telemetry reload.
 - **Machine Monitoring (`/monitoring`, `/machine/<id>`)**: Fleet telemetry table and 7-day sample sensor trend charts (temperature, vibration, pressure, operating hours, last service).
@@ -99,6 +104,11 @@ predifix-ai/
 │   └── uploaded_docs.json
 ├── database/
 │   └── schema.sql
+├── docs/
+│   └── screenshots/
+│       ├── dashboard.png
+│       ├── predictions.png
+│       └── monitoring.png
 ├── models/
 │   └── .gitkeep
 ├── uploads/

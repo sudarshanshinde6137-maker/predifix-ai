@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}AI Prediction | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">RANDOM FOREST · 48–72H FAILURE FORECAST</p>
+    <h1>AI Prediction &amp; Explainability</h1>
+    <p class="muted">Test sensor readings via <code>POST /api/predict</code>, inspect factor contributions, and review holdout validation metrics.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Live Failure Risk Simulator</h2>
+      <span class="small-note">Target latency: &lt; 10s</span>
+    </div>
+    <form id="predict-form" class="form-grid form-grid-2" onsubmit="runPrediction(event)">
+      <label>Temperature (°C)<input type="number" step="0.1" id="p-temp" value="94.0" required></label>
+      <label>Vibration (mm/s)<input type="number" step="0.1" id="p-vib" value="8.4" required></label>
+      <label>Pressure (bar)<input type="number" step="0.1" id="p-press" value="4.8" required></label>
+      <label>Runtime Hours<input type="number" step="1" id="p-hours" value="3850" required></label>
+      <div style="grid-column:1/-1; display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary" type="submit">Predict Failure Risk</button>
+        <button class="btn btn-secondary" type="button" onclick="loadPreset(94.0, 8.4, 4.8, 3850)">Preset: CNC001 High Risk</button>
+        <button class="btn btn-secondary" type="button" onclick="loadPreset(58.2, 2.7, 8.2, 920)">Preset: Healthy Motor</button>
+      </div>
+    </form>
+
+    <div id="predict-output" style="margin-top:18px; padding:16px; border-radius:12px; background:#070d18; border:1px solid var(--border);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <span class="small-note">Predicted Failure Probability (48–72h)</span>
+          <div id="res-prob" class="mono" style="font:700 32px 'Space Grotesk'; color:var(--cyan);">—</div>
+        </div>
+        <span id="res-badge" class="risk-badge risk-low">Ready</span>
+      </div>
+      <p id="res-action" class="muted" style="margin-top:8px;">Submit sensor values or click "Simulate" on any machine below.</p>
+      <div id="factor-chart-wrap" style="height:170px; margin:12px 0; display:none;">
+        <canvas id="factorChart"></canvas>
+      </div>
+      <div id="res-factors" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Evaluated ML Model Performance</h2>
+      <span class="small-note">{{ model_metrics.model_name }}</span>
+    </div>
+    <p class="small-note" style="margin-bottom:14px;">
+      Actual metrics measured on synthetic holdout split ({{ model_metrics.test_samples }} test / {{ model_metrics.train_samples }} train rows).
+      Project target accuracy goal with validated plant telemetry: <b>{{ model_metrics.target_accuracy }}%</b>.
+    </p>
+    <div class="kpi-grid kpi-grid-4" style="margin-bottom:14px;">
+      <div class="kpi-card"><div class="kpi-top"><span>Accuracy</span></div><strong>{{ model_metrics.accuracy }}%</strong></div>
+      <div class="kpi-card"><div class="kpi-top"><span>ROC-AUC</span></div><strong class="c-cyan">{{ model_metrics.roc_auc }}%</strong></div>
+      <div class="kpi-card"><div class="kpi-top"><span>Recall</span></div><strong class="c-amber">{{ model_metrics.recall }}%</strong></div>
+      <div class="kpi-card"><div class="kpi-top"><span>Precision</span></div><strong>{{ model_metrics.precision }}%</strong></div>
+    </div>
+
+    <h3 style="font-size:14px; margin:12px 0 8px;">Global Random Forest Feature Importance</h3>
+    {% for feat, imp in model_metrics.feature_importances.items() %}
+    <div style="margin-bottom:9px;">
+      <div class="prob-row"><span>{{ feat|replace('_',' ')|title }}</span><b>{{ imp }}%</b></div>
+      <div class="progress"><span class="low" style="width:{{ imp }}%; background:var(--cyan);"></span></div>
+    </div>
+    {% endfor %}
+
+    <h3 style="font-size:14px; margin:16px 0 6px;">Holdout Confusion Matrix (n={{ model_metrics.test_samples }})</h3>
+    <div class="cm-grid">
+      <div class="cm-cell"><span>True Negative (Healthy)</span><strong class="c-green">{{ model_metrics.confusion_matrix.tn }}</strong></div>
+      <div class="cm-cell"><span>False Positive (Alert)</span><strong class="c-amber">{{ model_metrics.confusion_matrix.fp }}</strong></div>
+      <div class="cm-cell"><span>False Negative (Missed)</span><strong class="c-red">{{ model_metrics.confusion_matrix.fn }}</strong></div>
+      <div class="cm-cell"><span>True Positive (Caught)</span><strong class="c-cyan">{{ model_metrics.confusion_matrix.tp }}</strong></div>
+    </div>
+    <p class="small-note" style="margin-top:10px;">Trained: {{ model_metrics.trained_at }}</p>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Fleet Risk Rankings &amp; Explanations</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Machine</th><th>Risk %</th><th>Category</th><th>Window</th><th>Top Risk Driver</th><th>Recommended Action</th><th>Test</th></tr></thead>
+      <tbody>
+        {% for m in machines %}
+        <tr>
+          <td><a class="c-cyan" href="{{ url_for('machine_detail', machine_id=m.machine_id) }}"><b class="mono">{{ m.machine_id }}</b></a> — {{ m.machine_name }}</td>
+          <td class="mono"><b>{{ m.risk_probability }}%</b></td>
+          <td><span class="risk-badge risk-{{ m.risk|lower }}">{{ m.risk }}</span></td>
+          <td>{{ m.prediction_window }}</td>
+          <td>{{ m.factors[0].label }} ({{ m.factors[0].value }})</td>
+          <td>{{ m.recommended_action }}</td>
+          <td><button class="btn btn-secondary btn-sm" onclick="loadPreset({{ m.temperature }}, {{ m.vibration }}, {{ m.pressure }}, {{ m.runtime_hours }}, true)">Simulate</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let factorChart = null;
+
+function loadPreset(t, v, p, h, autoRun = false) {
+  document.getElementById("p-temp").value = t;
+  document.getElementById("p-vib").value = v;
+  document.getElementById("p-press").value = p;
+  document.getElementById("p-hours").value = h;
+  if (autoRun) {
+    document.getElementById("predict-form").scrollIntoView({ behavior: "smooth", block: "center" });
+    runPrediction(new Event("submit"));
+  }
+}
+
+async function runPrediction(e) {
+  e.preventDefault();
+  const payload = {
+    temperature: parseFloat(document.getElementById("p-temp").value),
+    vibration: parseFloat(document.getElementById("p-vib").value),
+    pressure: parseFloat(document.getElementById("p-press").value),
+    runtime_hours: parseFloat(document.getElementById("p-hours").value)
+  };
+  const res = await fetch("/api/predict", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    document.getElementById("res-action").textContent = data.error || "Prediction error";
+    return;
+  }
+  document.getElementById("res-prob").textContent = `${data.risk_probability}% (${data.prediction_window})`;
+  const badge = document.getElementById("res-badge");
+  badge.className = `risk-badge risk-${data.risk.toLowerCase()}`;
+  badge.textContent = `${data.risk} Risk · ${data.response_time_ms} ms`;
+  document.getElementById("res-action").textContent = data.recommended_action;
+
+  const wrap = document.getElementById("factor-chart-wrap");
+  wrap.style.display = "block";
+  if (factorChart) factorChart.destroy();
+  factorChart = new Chart(document.getElementById("factorChart"), {
+    type: "bar",
+    data: {
+      labels: data.factors.map(f => f.label),
+      datasets: [{
+        label: "Risk Driver Score",
+        data: data.factors.map(f => Math.max(0, f.score)),
+        backgroundColor: data.factors.map(f => f.impact.includes("High") ? "#ff5c72" : f.impact.includes("Moderate") ? "#ffb84d" : "#38e59d"),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } },
+        y: { ticks: { color: "#eef4ff" }, grid: { display: false } }
+      }
+    }
+  });
+
+  const container = document.getElementById("res-factors");
+  container.innerHTML = data.factors.map(f =>
+    `<div class="alert-item"><div><strong>${f.label}: ${f.value}</strong><div class="small-note">${f.status} (weight ${f.importance}%)</div></div><span class="risk-badge ${f.impact.includes('High') ? 'risk-high' : f.impact.includes('Moderate') ? 'risk-medium' : 'risk-low'}">${f.impact}</span></div>`
+  ).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  runPrediction(new Event("submit"));
+});
+</script>
+{% endblock %}

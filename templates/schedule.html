@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Smart Maintenance Scheduling | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">RISK-PRIORITISED MAINTENANCE PLANNER</p>
+    <h1>Smart Maintenance Scheduling</h1>
+    <p class="muted">Prioritised by ML failure risk with technician assignments, calendar view, and status tracking.</p>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <form method="post" action="{{ url_for('auto_generate_tasks') }}" style="margin:0;">
+      <button class="btn btn-primary btn-sm" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Auto-Schedule High/Medium Risk
+      </button>
+    </form>
+    {% for s in ['All', 'Pending', 'In Progress', 'Completed'] %}
+    <a class="btn {% if status_filter == s %}btn-primary{% else %}btn-secondary{% endif %} btn-sm" href="{{ url_for('schedule', status=s) }}">{{ s }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card"><div class="kpi-top"><span>Total Scheduled</span></div><strong>{{ all_tasks_count }}</strong><small>Active plan</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Pending</span></div><strong class="c-amber">{{ pending_count }}</strong><small>Awaiting action</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>In Progress</span></div><strong class="c-cyan">{{ in_progress_count }}</strong><small>Currently being serviced</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Completed</span></div><strong class="c-green">{{ completed_count }}</strong><small>Verified complete</small></div>
+</section>
+
+<section class="panel" style="margin-bottom:22px;">
+  <div class="panel-head">
+    <h2>Priority Task Queue</h2>
+    <span class="small-note">Authorised technicians can update status inline</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>ID</th><th>Priority</th><th>Machine</th><th>Maintenance Task</th><th>Due Date</th><th>Technician</th><th>Status</th><th>Update</th></tr></thead>
+      <tbody>
+        {% for t in tasks %}
+        <tr>
+          <td class="mono"><b>{{ t.task_id }}</b></td>
+          <td><span class="risk-badge risk-{{ t.priority|lower }}">{{ t.priority }}</span></td>
+          <td class="mono">{{ t.machine_id }}</td>
+          <td>
+            <b>{{ t.title }}</b>
+            <div class="small-note">{{ t.notes }}</div>
+          </td>
+          <td class="mono">{{ t.due_date }}</td>
+          <td>{{ t.technician }}</td>
+          <td><span class="risk-badge {% if t.status == 'Completed' %}risk-low{% elif t.status == 'In Progress' %}risk-medium{% else %}risk-high{% endif %}">{{ t.status }}</span></td>
+          <td>
+            <form method="post" action="{{ url_for('update_task_status') }}" style="display:flex; gap:6px; align-items:center;">
+              <input type="hidden" name="task_id" value="{{ t.task_id }}">
+              <select name="status" style="padding:6px 8px; width:130px;">
+                {% for st in ['Pending', 'In Progress', 'Completed'] %}
+                <option value="{{ st }}" {% if t.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<div class="grid-main-aside">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Maintenance Calendar — {{ calendar_month }}</h2>
+    </div>
+    <div class="calendar-grid" style="margin-bottom:6px;">
+      {% for day_name in ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] %}
+      <div class="cal-head">{{ day_name }}</div>
+      {% endfor %}
+    </div>
+    <div class="calendar-grid">
+      {% for cell in calendar_cells %}
+        {% if cell.day %}
+        <div class="cal-cell">
+          <span class="cal-day">{{ cell.day }}</span>
+          {% for t in cell.tasks %}
+          <span class="cal-chip risk-{{ t.priority|lower }}" title="{{ t.machine_id }}: {{ t.title }} ({{ t.status }})">{{ t.machine_id }} · {{ t.priority }}</span>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="cal-cell empty"></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Schedule New Task</h2></div>
+    <form method="post" action="{{ url_for('add_task') }}" style="display:grid; gap:12px;">
+      <label>Machine
+        <select name="machine_id" required>
+          {% for m in machines %}
+          <option value="{{ m.machine_id }}">{{ m.machine_id }} — {{ m.machine_name }} ({{ m.risk }})</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Task Title<input name="title" placeholder="e.g. Spindle bearing replacement" required></label>
+      <label>Priority
+        <select name="priority">
+          <option value="High">High</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </label>
+      <label>Scheduled Date<input type="date" name="due_date" required></label>
+      <label>Assigned Technician<input name="technician" placeholder="e.g. Priya Nair" required></label>
+      <label>Notes<input name="notes" placeholder="Optional inspection instructions"></label>
+      <button class="btn btn-primary" type="submit">Add to Schedule</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+machine_id,machine_name,department,temperature,vibration,pressure,runtime_hours,last_service
+CNC001,CNC Milling Machine 01,Precision Machining,94.0,8.4,4.8,3850,2026-11-15
+PMP002,Hydraulic Pump 02,Fluid Systems,74.5,5.2,6.3,2180,2026-12-01
+MTR003,Industrial Motor 03,Drive Assembly,58.2,2.7,8.2,920,2026-12-18
+CMP004,Air Compressor 04,Pneumatics,83.0,6.8,5.5,2940,2026-11-28
+CNV005,Conveyor Belt 05,Material Handling,63.4,3.1,7.9,1340,2026-12-10
+LAT006,CNC Turning Lathe 06,Precision Machining,71.0,4.6,6.8,2050,2026-12-05
+WLD007,Robotic Welder 07,Fabrication,61.5,2.4,8.4,1120,2026-12-20
+PRS008,Stamping Press 08,Forming Line,86.5,7.4,5.2,3410,2026-11-22

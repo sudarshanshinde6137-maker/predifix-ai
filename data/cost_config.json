@@ -1,0 +1,9 @@
+{
+  "currency_symbol": "₹",
+  "downtime_cost_per_hour_inr": 45000,
+  "avg_unplanned_downtime_hours": 14,
+  "preventive_maintenance_cost_inr": 25000,
+  "baseline_unplanned_failures_per_year": 12,
+  "estimated_avoidable_failure_share_pct": 65,
+  "note": "Configurable planning assumptions for academic demonstration; not audited financial outcomes."
+}

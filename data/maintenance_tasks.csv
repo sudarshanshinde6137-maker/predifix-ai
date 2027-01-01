@@ -1,0 +1,9 @@
+task_id,machine_id,title,priority,due_date,technician,status,notes
+TSK-101,CNC001,Spindle bearing overhaul and thermal calibration,High,2027-01-03,Priya Nair,In Progress,High vibration and 94C spindle temp; inspect within 48 hours.
+TSK-102,PRS008,Hydraulic ram valve & pressure seal service,High,2027-01-03,Vikram Singh,Pending,Pressure dropped to 5.2 bar with rising vibration.
+TSK-103,CMP004,Compressor intercooler & intake filter replacement,High,2027-01-04,Ananya Rao,Pending,Elevated discharge temp 83C; schedule inspection.
+TSK-104,PMP002,Hydraulic pump cavitation & seal check,Medium,2027-01-06,Rohan Kulkarni,Pending,Moderate vibration drift; preventive check within 4 days.
+TSK-105,LAT006,Turret alignment & coolant flush,Medium,2027-01-08,Priya Nair,Pending,Routine preventive check after 2050 runtime hours.
+TSK-106,CNV005,Drive belt tension & roller lubrication,Low,2027-01-14,Arjun Mehta,Completed,Completed routine lubrication; readings nominal.
+TSK-107,MTR003,Motor insulation & bearing acoustic check,Low,2027-01-18,Arjun Mehta,Pending,Scheduled routine 14-day check.
+TSK-108,WLD007,Welder torch tip & wire feed inspection,Low,2027-01-20,Vikram Singh,Pending,Healthy baseline; routine preventive window.

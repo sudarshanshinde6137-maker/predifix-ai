@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Reports, Uploads &amp; Cost Analytics | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">ANALYTICS, DOCUMENT INGESTION &amp; EXPORTS</p>
+    <h1>Reports, File Upload &amp; Cost Analytics</h1>
+    <p class="muted">Upload Excel/CSV/PDF maintenance files, configure cost assumptions, and export PDF or Excel reports.</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn btn-primary" href="{{ url_for('export_pdf') }}">Download PDF Report</a>
+    <a class="btn btn-secondary" href="{{ url_for('export_excel') }}">Download Excel (.xlsx)</a>
+  </div>
+</div>
+
+<section class="kpi-grid kpi-grid-4">
+  <div class="kpi-card"><div class="kpi-top"><span>Logged Downtime</span></div><strong>{{ cost_summary.logged_downtime_hours }} hrs</strong><small>From {{ logs|length }} maintenance records</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Logged Maint. Spend</span></div><strong>{{ cost_summary.currency }}{{ "{:,.0f}".format(cost_summary.logged_maintenance_spend) }}</strong><small>Recorded service costs</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Baseline Annual Downtime*</span></div><strong class="c-red">{{ cost_summary.currency }}{{ "{:,.0f}".format(cost_summary.baseline_annual_cost) }}</strong><small>Unplanned failure estimate</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Est. Annual Savings*</span></div><strong class="c-green">{{ cost_summary.currency }}{{ "{:,.0f}".format(cost_summary.estimated_annual_savings) }}</strong><small>Configurable planning estimate</small></div>
+</section>
+
+<div class="grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Upload Maintenance Data (.xlsx, .xls, .csv, .pdf)</h2>
+      <div style="display:flex; gap:6px;">
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('sample_template', kind='logs') }}">Logs CSV</a>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('sample_template', kind='sensors') }}">Sensors CSV</a>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('upload_file') }}" enctype="multipart/form-data" style="display:grid; gap:12px;">
+      <div class="dropzone">
+        <input type="file" name="document" id="doc-upload-input" accept=".csv,.xlsx,.xls,.pdf" required onchange="document.getElementById('dropzone-file-label').textContent = this.files[0]?.name || 'Click or drop CSV, Excel, or PDF report here'">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <strong id="dropzone-file-label">Click or drop CSV, Excel (.xlsx/.xls), or PDF report here</strong>
+        <span>Maximum 10 MB · Automatic schema validation &amp; AI indexing</span>
+      </div>
+      <p class="small-note" style="margin:0;">
+        • <b>Maintenance logs (.csv/.xlsx/.xls):</b> columns <code>date, machine_id, event, action_taken, technician</code><br>
+        • <b>Machine sensors (.csv/.xlsx/.xls):</b> columns <code>machine_id, temperature, vibration, pressure, runtime_hours</code><br>
+        • <b>PDF reports (.pdf):</b> text extracted and indexed for the AI Maintenance Assistant.
+      </p>
+      <button class="btn btn-primary" type="submit">Upload &amp; Process File</button>
+    </form>
+
+    <h3 style="font-size:15px; margin:20px 0 10px;">Processed Uploads ({{ uploaded_docs|length }})</h3>
+    {% if uploaded_docs %}
+      {% for d in uploaded_docs %}
+      <div class="alert-item">
+        <div>
+          <strong>{{ d.filename }} ({{ d.file_type|upper }})</strong>
+          <div class="small-note">{{ d.uploaded_at }} · {{ d.summary }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="small-note">No uploaded files yet. Download a sample CSV template above to test.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Configurable Financial Assumptions*</h2></div>
+    <p class="small-note" style="margin-bottom:12px;">{{ cost_summary.note }}</p>
+    <form method="post" action="{{ url_for('update_cost_config') }}" class="form-grid form-grid-2">
+      <label>Downtime Cost / Hour (₹)<input type="number" name="downtime_cost_per_hour_inr" value="{{ cost_config.downtime_cost_per_hour_inr }}" required></label>
+      <label>Avg Unplanned Downtime (hrs)<input type="number" name="avg_unplanned_downtime_hours" value="{{ cost_config.avg_unplanned_downtime_hours }}" required></label>
+      <label>Preventive Maint. Cost (₹)<input type="number" name="preventive_maintenance_cost_inr" value="{{ cost_config.preventive_maintenance_cost_inr }}" required></label>
+      <label>Baseline Failures / Year<input type="number" name="baseline_unplanned_failures_per_year" value="{{ cost_config.baseline_unplanned_failures_per_year }}" required></label>
+      <label style="grid-column:1/-1;">Avoidable Failure Share (%)<input type="number" min="0" max="100" name="estimated_avoidable_failure_share_pct" value="{{ cost_config.estimated_avoidable_failure_share_pct }}" required></label>
+      <div style="grid-column:1/-1;">
+        <button class="btn btn-secondary" type="submit">Recalculate Cost Estimates</button>
+      </div>
+    </form>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Historical Downtime &amp; Maintenance Spend by Machine</h2>
+    <span class="small-note">Source: maintenance_logs.csv</span>
+  </div>
+  <div class="chart-box"><canvas id="costChart"></canvas></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const cData = {{ chart_data | tojson }};
+new Chart(document.getElementById("costChart"), {
+  type: "bar",
+  data: {
+    labels: cData.machine_ids,
+    datasets: [
+      { label: "Maintenance Spend (₹)", data: cData.spend_inr, backgroundColor: "rgba(45,226,214,0.68)", borderRadius: 6 },
+      { label: "Downtime (hrs × 1000)", data: cData.downtime_hours.map(h => h * 1000), backgroundColor: "rgba(255,92,114,0.68)", borderRadius: 6 }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: "#9db0cf" } } },
+    scales: {
+      x: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } },
+      y: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } }
+    }
+  }
+});
+</script>
+{% endblock %}

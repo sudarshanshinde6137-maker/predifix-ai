@@ -1,0 +1,8 @@
+date,machine_id,event,action_taken,technician,downtime_hours,maintenance_cost_inr
+2026-12-18,MTR003,Routine preventive inspection,Lubrication and alignment verified,Arjun Mehta,0.5,4500
+2026-12-20,CNC001,Spindle vibration spike detected,Bearing inspected and temporary balancing applied,Priya Nair,3.5,18500
+2026-12-22,PMP002,Hydraulic pressure fluctuation,Return filter replaced and seal checked,Rohan Kulkarni,2.0,12000
+2026-12-25,CMP004,Discharge temperature warning,Intercooler fins cleaned and coolant topped up,Ananya Rao,2.5,14200
+2026-12-27,CNV005,Belt tension drift,Tensioner adjusted and roller bearings greased,Arjun Mehta,1.0,6000
+2026-12-29,PRS008,Hydraulic ram vibration alert,Pressure relief valve calibrated,Vikram Singh,4.0,22000
+2026-12-30,CNC001,Thermal drift above 90 C threshold,Coolant flow rate checked; full bearing overhaul queued,Priya Nair,1.5,9500

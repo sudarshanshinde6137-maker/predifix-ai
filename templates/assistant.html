@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}AI Maintenance Assistant | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">GENERATIVE AI &amp; EVIDENCE ENGINE</p>
+    <h1>AI Maintenance Assistant</h1>
+    <p class="muted">Ask questions about machine health, prediction factors, maintenance history, schedules, and uploaded PDF/Excel logs.</p>
+  </div>
+  <span class="status-pill" id="chat-meta">
+    Engine: {% if llm_configured %}LLM API Configured{% else %}Local Evidence-Based Engine{% endif %}
+  </span>
+</div>
+
+<div class="grid-main-aside">
+  <section class="panel">
+    <div class="chip-row">
+      <button class="prompt-chip" onclick="sendAssistantMessage('Explain CNC001 risk and maintenance history')">Explain CNC001 risk</button>
+      <button class="prompt-chip" onclick="sendAssistantMessage('Which machines are at high risk?')">High-risk machines</button>
+      <button class="prompt-chip" onclick="sendAssistantMessage('Summarize recent maintenance logs')">Summarize recent logs</button>
+      <button class="prompt-chip" onclick="sendAssistantMessage('Show pending maintenance tasks')">Pending schedule</button>
+      <button class="prompt-chip" onclick="sendAssistantMessage('Summarize uploaded maintenance files')">Uploaded documents</button>
+      <button class="prompt-chip" onclick="sendAssistantMessage('Show downtime cost and savings estimate')">Cost &amp; savings</button>
+    </div>
+
+    <div class="chat-box" id="chat-box">
+      <div class="msg bot">Hello! I am the Predifix AI Maintenance Assistant. Select a prompt above or ask any question about your machines, 48–72h failure predictions, scheduled tasks, or uploaded maintenance documents.</div>
+    </div>
+
+    <div style="display:flex; gap:10px;">
+      <input id="chat-input" placeholder="Ask about a machine ID (e.g. CNC001), failure causes, logs, or cost savings...">
+      <button class="btn btn-primary" onclick="sendAssistantMessage()">Send</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Context Available to Assistant</h2></div>
+    <p class="small-note" style="margin-bottom:12px;">
+      All responses are grounded in live CSV/ML state and uploaded reports. Set <code>OPENAI_API_KEY</code> or <code>GEMINI_API_KEY</code> to enable external LLM synthesis.
+    </p>
+    <h3 style="font-size:14px; margin:14px 0 8px;">Monitored Machines ({{ machines|length }})</h3>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;">
+      {% for m in machines %}
+      <button class="prompt-chip" onclick="sendAssistantMessage('Explain {{ m.machine_id }} health and logs')">{{ m.machine_id }} ({{ m.risk_probability }}%)</button>
+      {% endfor %}
+    </div>
+
+    <h3 style="font-size:14px; margin:14px 0 8px;">Uploaded Documents ({{ uploaded_docs|length }})</h3>
+    {% if uploaded_docs %}
+      {% for d in uploaded_docs %}
+      <div class="alert-item">
+        <div>
+          <strong>{{ d.filename }}</strong>
+          <div class="small-note">{{ d.summary }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="small-note">No uploaded documents yet. <a class="c-cyan" href="{{ url_for('reports') }}">Upload PDF/Excel/CSV →</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

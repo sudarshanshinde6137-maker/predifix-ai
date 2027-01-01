@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}{{ machine.machine_name }} | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">
+    {% set circ = 339.29 %}
+    {% set offset = circ * (1 - (machine.risk_probability / 100.0)) %}
+    {% set stroke_col = '#ff5c72' if machine.risk == 'High' else ('#ffb84d' if machine.risk == 'Medium' else '#38e59d') %}
+    <div class="gauge-wrap">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle cx="70" cy="70" r="54" fill="none" stroke="#18243d" stroke-width="11"/>
+        <circle cx="70" cy="70" r="54" fill="none" stroke="{{ stroke_col }}" stroke-width="11"
+                stroke-linecap="round" stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ offset }}"
+                transform="rotate(-90 70 70)"/>
+      </svg>
+      <div class="gauge-center">
+        <strong style="color:{{ stroke_col }};">{{ machine.risk_probability }}%</strong>
+        <small>{{ machine.risk }} Risk</small>
+      </div>
+    </div>
+    <div>
+      <p class="eyebrow">{{ machine.machine_id }} · {{ machine.department }}</p>
+      <h1>{{ machine.machine_name }}</h1>
+      <p class="muted">Last maintenance: {{ machine.last_service }} · Forecast window: {{ machine.prediction_window }}</p>
+    </div>
+  </div>
+  <div style="display:flex; gap:10px; align-items:center;">
+    <a class="btn btn-secondary" href="{{ url_for('monitoring') }}">← All Machines</a>
+    <a class="btn btn-primary" href="{{ url_for('schedule') }}">Schedule Service</a>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card"><div class="kpi-top"><span>Failure Risk</span></div><strong class="{% if machine.risk == 'High' %}c-red{% elif machine.risk == 'Medium' %}c-amber{% else %}c-green{% endif %}">{{ machine.risk_probability }}%</strong><small>Within {{ machine.prediction_window }}</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Temperature</span></div><strong>{{ machine.temperature }} °C</strong><small>Thermal sensor</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Vibration</span></div><strong>{{ machine.vibration }} mm/s</strong><small>RMS vibration</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Pressure</span></div><strong>{{ machine.pressure }} bar</strong><small>Line pressure</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Runtime Hours</span></div><strong>{{ machine.runtime_hours }}</strong><small>Operating hours</small></div>
+  <div class="kpi-card"><div class="kpi-top"><span>Last Service</span></div><strong style="font-size:20px;">{{ machine.last_service }}</strong><small>Recorded date</small></div>
+</section>
+
+<div class="grid-2">
+  <section class="panel">
+    <div class="panel-head"><h2>7-Day Sensor Trend</h2></div>
+    <div class="chart-box"><canvas id="machineTrendChart"></canvas></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>AI Risk Explanation &amp; Action</h2></div>
+    <p class="muted" style="margin-bottom:14px;"><b>Recommended action:</b> {{ machine.recommended_action }}</p>
+    {% for f in machine.factors %}
+    <div class="alert-item">
+      <div>
+        <strong>{{ f.label }}: {{ f.value }}</strong>
+        <p class="small-note" style="margin:3px 0 0;">{{ f.status }} (Healthy baseline avg: {{ f.healthy_mean }} · Model weight: {{ f.importance }}%)</p>
+      </div>
+      <span class="risk-badge {% if 'High' in f.impact %}risk-high{% elif 'Moderate' in f.impact %}risk-medium{% else %}risk-low{% endif %}">{{ f.impact }}</span>
+    </div>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-head"><h2>Recent Maintenance Records</h2><a class="btn btn-secondary btn-sm" href="{{ url_for('logs') }}">Add Log →</a></div>
+  {% if logs %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Date</th><th>Event</th><th>Action Taken</th><th>Technician</th><th>Downtime</th><th>Cost</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td class="mono">{{ log.date }}</td>
+          <td>{{ log.event }}</td>
+          <td>{{ log.action_taken }}</td>
+          <td>{{ log.technician }}</td>
+          <td class="mono">{{ log.downtime_hours }} hrs</td>
+          <td class="mono">₹{{ "{:,.0f}".format(log.maintenance_cost_inr) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No maintenance records for this machine yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const mHist = {{ history | tojson }};
+new Chart(document.getElementById("machineTrendChart"), {
+  type: "line",
+  data: {
+    labels: mHist.map(r => r.timestamp),
+    datasets: [
+      { label: "Temp (°C)", data: mHist.map(r => r.temperature), borderColor: "#ff5c72", tension: 0.35 },
+      { label: "Vibration (mm/s)", data: mHist.map(r => r.vibration), borderColor: "#ffb84d", tension: 0.35 },
+      { label: "Pressure (bar)", data: mHist.map(r => r.pressure), borderColor: "#2de2d6", tension: 0.35 }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: "#9db0cf" } } },
+    scales: {
+      x: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } },
+      y: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } }
+    }
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Main Dashboard | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <div class="breadcrumb">Predifix AI <span>/</span> Operations <span>/</span> Main Dashboard</div>
+    <h1>Predictive Maintenance Command Center</h1>
+    <p class="muted">Real-time-style monitoring, 48–72h failure risk predictions, and intelligent maintenance planning.</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+    <button id="reload-sample-btn" class="btn btn-secondary" onclick="reloadSampleData('jitter')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+      Load Sample Batch
+    </button>
+    <button class="btn btn-secondary" onclick="reloadSampleData('reset')">Reset Baseline</button>
+    <a class="btn btn-primary" href="{{ url_for('schedule') }}">Smart Schedule →</a>
+  </div>
+</div>
+
+{% set healthy_pct = ((counts.Low / (machines|length)) * 100)|round(0)|int if machines else 0 %}
+<div class="exec-strip">
+  <div class="exec-strip-left">
+    <span class="risk-badge {% if counts.High > 0 %}risk-high{% else %}risk-low{% endif %}">
+      {% if counts.High > 0 %}{{ counts.High }} Critical Alert(s) Active{% else %}All Assets Nominal{% endif %}
+    </span>
+    <span>Fleet Healthy Ratio: <b class="c-cyan mono">{{ healthy_pct }}%</b> ({{ counts.Low }}/{{ machines|length }} low-risk)</span>
+    <span>Evaluated Model: <b class="mono">{{ model_metrics.accuracy }}%</b> Accuracy · <b class="mono">{{ model_metrics.roc_auc }}%</b> ROC-AUC</span>
+  </div>
+  <div class="exec-strip-right">
+    <label class="switch-label">
+      <input type="checkbox" id="demo-stream-toggle" onchange="toggleDemoStream(this.checked)">
+      Auto-Sync Demo Stream (8s)
+    </label>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card accent-cyan">
+    <div class="kpi-top"><span>Total Machines</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></div>
+    <strong>{{ machines|length }}</strong>
+    <small>Monitored demo assets</small>
+  </div>
+  <div class="kpi-card accent-green">
+    <div class="kpi-top"><span>Healthy (Low)</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+    <strong class="c-green">{{ counts.Low }}</strong>
+    <small>Routine monitoring</small>
+  </div>
+  <div class="kpi-card accent-amber">
+    <div class="kpi-top"><span>Medium Risk</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div>
+    <strong class="c-amber">{{ counts.Medium }}</strong>
+    <small>72h inspection window</small>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-top"><span>High Risk Alerts</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
+    <strong class="c-red">{{ counts.High }}</strong>
+    <small>48h failure window</small>
+  </div>
+  <div class="kpi-card accent-red">
+    <div class="kpi-top"><span>Predicted Failures</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+    <strong class="c-red">{{ predicted_failures }}</strong>
+    <small>Above 60% threshold</small>
+  </div>
+  <div class="kpi-card accent-cyan">
+    <div class="kpi-top"><span>Upcoming Tasks</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+    <strong class="c-cyan">{{ upcoming_count }}</strong>
+    <small>Pending / In Progress</small>
+  </div>
+</section>
+
+<div class="grid-main-aside">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">HISTORICAL PERFORMANCE</p>
+        <h2>Fleet Sensor Trend (7-Day Sample)</h2>
+      </div>
+      <span class="small-note">Eval. Accuracy: <b class="mono">{{ model_metrics.accuracy }}%</b> · AUC <b class="mono">{{ model_metrics.roc_auc }}%</b></span>
+    </div>
+    <div class="chart-box"><canvas id="fleetTrendChart"></canvas></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">RISK DISTRIBUTION</p>
+        <h2>Fleet Health Mix</h2>
+      </div>
+      <span class="small-note">Est. Savings*: <b class="mono">{{ cost_summary.currency }}{{ "{:,.0f}".format(cost_summary.estimated_annual_savings) }}/yr</b></span>
+    </div>
+    <div class="chart-box"><canvas id="riskDistChart"></canvas></div>
+  </section>
+</div>
+
+<div class="filter-bar">
+  <div>
+    <p class="eyebrow">ASSET HEALTH OVERVIEW</p>
+    <h2 style="margin:0;">Machine Condition &amp; 48–72h Risk Estimates</h2>
+  </div>
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <div class="filter-pills">
+      <button class="filter-pill active" data-risk="ALL" onclick="filterMachines('ALL', this)">All ({{ machines|length }})</button>
+      <button class="filter-pill" data-risk="High" onclick="filterMachines('High', this)">High ({{ counts.High }})</button>
+      <button class="filter-pill" data-risk="Medium" onclick="filterMachines('Medium', this)">Medium ({{ counts.Medium }})</button>
+      <button class="filter-pill" data-risk="Low" onclick="filterMachines('Low', this)">Low ({{ counts.Low }})</button>
+    </div>
+    <input id="machine-search" class="search-input" placeholder="Filter by ID, name, dept..." oninput="filterMachines(null, null)">
+  </div>
+</div>
+
+<div class="machine-grid">
+{% for m in machines %}
+  <a class="machine-card" href="{{ url_for('machine_detail', machine_id=m.machine_id) }}"
+     data-machine-card data-risk="{{ m.risk }}" data-search="{{ m.machine_id }} {{ m.machine_name }} {{ m.department }}">
+    <div class="card-top">
+      <span class="machine-id-tag">{{ m.machine_id }}</span>
+      <span class="risk-badge risk-{{ m.risk|lower }}">{{ m.risk }} Risk</span>
+    </div>
+    <h3>{{ m.machine_name }}</h3>
+    <div class="machine-dept">{{ m.department }} · Last service {{ m.last_service }}</div>
+    <div class="prob-row">
+      <span>Failure risk ({{ m.prediction_window }})</span>
+      <b>{{ m.risk_probability }}%</b>
+    </div>
+    <div class="progress"><span class="{{ m.risk|lower }}" style="width:{{ m.risk_probability }}%"></span></div>
+    <div class="mini-metrics">
+      <div><small>Temp</small><b>{{ m.temperature }} °C</b></div>
+      <div><small>Vibration</small><b>{{ m.vibration }} mm/s</b></div>
+      <div><small>Pressure</small><b>{{ m.pressure }} bar</b></div>
+    </div>
+    <div class="card-foot-link">Inspect telemetry &amp; logs →</div>
+  </a>
+{% endfor %}
+</div>
+
+<div class="grid-2">
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">EARLY WARNINGS</p>
+        <h2>Recent Alerts &amp; Recommended Actions</h2>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('predictions') }}">Explainability →</a>
+    </div>
+    {% if alerts %}
+      {% for a in alerts %}
+      <div class="alert-item">
+        <div>
+          <strong>{{ a.machine_id }} — {{ a.machine_name }}</strong>
+          <p class="small-note" style="margin:4px 0 0;">{{ a.recommended_action }}</p>
+        </div>
+        <span class="risk-badge risk-{{ a.risk|lower }}">{{ a.risk_probability }}%</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">No elevated alerts at this time.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <p class="eyebrow">AI MAINTENANCE ASSISTANT</p>
+        <h2>Quick Diagnostics Chat</h2>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('assistant') }}">Full Workspace →</a>
+    </div>
+    <p class="small-note" style="margin-bottom:10px;">Ask about machine risk (e.g. CNC001), recent logs, pending schedule, or cost estimates.</p>
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <input id="chat-input" placeholder="e.g. Explain CNC001 risk and maintenance history">
+      <button class="btn btn-primary" onclick="sendAssistantMessage()">Ask</button>
+    </div>
+    <pre id="chat-answer" style="background:#060b16;border:1px solid var(--border);border-radius:10px;padding:12px;margin:0;white-space:pre-wrap;font-family:inherit;font-size:13px;color:#c9d8f0;min-height:110px;">Ask a question to inspect live telemetry, ML explanations, or maintenance logs.</pre>
+    <p class="small-note" style="margin-top:10px;">*Financial savings estimates are configurable demo planning assumptions on the Reports page.</p>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dashData = {{ chart_data | tojson }};
+new Chart(document.getElementById("fleetTrendChart"), {
+  type: "line",
+  data: {
+    labels: dashData.trend_labels,
+    datasets: [
+      {
+        label: "Avg Fleet Temp (°C)",
+        data: dashData.trend_temp,
+        borderColor: "#2de2d6",
+        backgroundColor: "rgba(45,226,214,0.12)",
+        tension: 0.35,
+        fill: true
+      },
+      {
+        label: "Avg Vibration (mm/s ×10)",
+        data: dashData.trend_vib.map(v => +(v * 10).toFixed(1)),
+        borderColor: "#ffb84d",
+        backgroundColor: "rgba(255,184,77,0.08)",
+        tension: 0.35
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: "#9db0cf" } } },
+    scales: {
+      x: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(27,41,68,0.45)" } },
+      y: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(27,41,68,0.45)" } }
+    }
+  }
+});
+
+new Chart(document.getElementById("riskDistChart"), {
+  type: "doughnut",
+  data: {
+    labels: ["Healthy (Low)", "Medium Risk", "High Risk"],
+    datasets: [{
+      data: dashData.risk_counts,
+      backgroundColor: ["#38e59d", "#ffb84d", "#ff5c72"],
+      borderColor: "#090f1d",
+      borderWidth: 3
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: "68%",
+    plugins: { legend: { position: "bottom", labels: { color: "#9db0cf", padding: 16 } } }
+  }
+});
+</script>
+{% endblock %}

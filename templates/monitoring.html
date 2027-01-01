@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Machine Monitoring | Predifix AI{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="eyebrow">SENSOR TELEMETRY &amp; TRENDS</p>
+    <h1>Machine Monitoring</h1>
+    <p class="muted">Inspect temperature, vibration, pressure, operating hours, and 7-day sample sensor trends.</p>
+  </div>
+  <form method="get" style="display:flex; gap:10px; align-items:center;">
+    <select name="machine_id" onchange="this.form.submit()" style="min-width:250px;">
+      {% for m in machines %}
+      <option value="{{ m.machine_id }}" {% if m.machine_id == selected_id %}selected{% endif %}>{{ m.machine_id }} — {{ m.machine_name }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<section class="panel" style="margin-bottom:22px;">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">7-DAY SAMPLE SENSOR TREND</p>
+      <h2>{{ selected_id }} — Telemetry Curve</h2>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <button class="filter-pill active" onclick="setMetricView('all', this)">All Sensors</button>
+      <button class="filter-pill" onclick="setMetricView('temperature', this)">Temperature</button>
+      <button class="filter-pill" onclick="setMetricView('vibration', this)">Vibration</button>
+      <button class="filter-pill" onclick="setMetricView('pressure', this)">Pressure</button>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('machine_detail', machine_id=selected_id) }}">Detail View →</a>
+    </div>
+  </div>
+  <div class="chart-box"><canvas id="sensorTrendChart"></canvas></div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow">ALL MONITORED ASSETS</p>
+      <h2>Fleet Telemetry Table</h2>
+    </div>
+    <input id="telemetry-search" class="search-input" placeholder="Search asset or department..." oninput="filterTelemetryTable(this.value)">
+  </div>
+  <div class="table-wrap">
+    <table id="telemetry-table">
+      <thead>
+        <tr>
+          <th>Machine ID</th>
+          <th>Machine Name</th>
+          <th>Department</th>
+          <th>Temp (°C)</th>
+          <th>Vibration (mm/s)</th>
+          <th>Pressure (bar)</th>
+          <th>Runtime (hrs)</th>
+          <th>Last Maintenance</th>
+          <th>Risk</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in machines %}
+        <tr data-row-search="{{ m.machine_id }} {{ m.machine_name }} {{ m.department }} {{ m.risk }}">
+          <td><strong class="c-cyan mono">{{ m.machine_id }}</strong></td>
+          <td>{{ m.machine_name }}</td>
+          <td>{{ m.department }}</td>
+          <td class="mono">{{ m.temperature }}</td>
+          <td class="mono">{{ m.vibration }}</td>
+          <td class="mono">{{ m.pressure }}</td>
+          <td class="mono">{{ m.runtime_hours }}</td>
+          <td class="mono">{{ m.last_service }}</td>
+          <td><span class="risk-badge risk-{{ m.risk|lower }}">{{ m.risk }} ({{ m.risk_probability }}%)</span></td>
+          <td><a class="btn btn-secondary btn-sm" href="{{ url_for('machine_detail', machine_id=m.machine_id) }}">Inspect</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const hist = {{ selected_history | tojson }};
+const ctx = document.getElementById("sensorTrendChart");
+const allDatasets = {
+  temperature: { label: "Temperature (°C)", data: hist.map(r => r.temperature), borderColor: "#ff5c72", backgroundColor: "rgba(255,92,114,0.12)", tension: 0.35, fill: true },
+  vibration: { label: "Vibration (mm/s)", data: hist.map(r => r.vibration), borderColor: "#ffb84d", backgroundColor: "rgba(255,184,77,0.1)", tension: 0.35, fill: false },
+  pressure: { label: "Pressure (bar)", data: hist.map(r => r.pressure), borderColor: "#2de2d6", backgroundColor: "rgba(45,226,214,0.1)", tension: 0.35, fill: false }
+};
+
+const sensorChart = new Chart(ctx, {
+  type: "line",
+  data: { labels: hist.map(r => r.timestamp), datasets: [allDatasets.temperature, allDatasets.vibration, allDatasets.pressure] },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: "#9db0cf" } } },
+    scales: {
+      x: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } },
+      y: { ticks: { color: "#7c91b5" }, grid: { color: "rgba(30,45,74,0.45)" } }
+    }
+  }
+});
+
+function setMetricView(metric, btn) {
+  document.querySelectorAll(".panel-head .filter-pill").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  sensorChart.data.datasets = metric === "all" ? [allDatasets.temperature, allDatasets.vibration, allDatasets.pressure] : [allDatasets[metric]];
+  sensorChart.update();
+}
+
+function filterTelemetryTable(q) {
+  const query = q.toLowerCase().trim();
+  document.querySelectorAll("#telemetry-table tbody tr").forEach(tr => {
+    tr.style.display = !query || tr.dataset.rowSearch.toLowerCase().includes(query) ? "" : "none";
+  });
+}
+</script>
+{% endblock %}
